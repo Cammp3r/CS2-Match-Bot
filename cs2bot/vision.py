@@ -221,6 +221,30 @@ def _drop_overlaps(cards: list[Card]) -> list[Card]:
     return kept
 
 
+# ---------------------------------------------------------------- этап голосования
+
+# Этапы в полосе сверху экрана (слева направо) и сколько голосов в каждом отдаёт команда.
+STAGES = ["Pick 1 Map", "Pick 2 Maps", "Pick 1 Map", "Selecting Map", "Pick Starting Team"]
+VOTES_PER_STAGE = [1, 2, 1, 0, 0]
+
+
+def find_stage(frame: Frame) -> int | None:
+    """Номер текущего этапа (0..4) по зелёной полосе прогресса вверху экрана.
+
+    Полоса этапов занимает всю ширину и делится на 5 равных частей; под активным этапом
+    рисуется мятная полоса, которая растёт слева направо. Берём её левый край.
+    """
+    H, W = frame.small.shape[:2]
+    band = mint_mask(frame.small[: int(H * 0.12)]) > 0
+    rows = np.where(band.sum(axis=1) >= 2)[0]
+    cols = np.where(band.sum(axis=0) >= 2)[0]
+    if len(cols) == 0 or len(rows) == 0 or rows.max() - rows.min() > H * 0.04:
+        return None  # полосы нет или это не тонкая полоса
+    seg = W / len(STAGES)
+    idx = int((cols.min() + seg * 0.1) / seg)
+    return min(idx, len(STAGES) - 1)
+
+
 # ---------------------------------------------------------------- состояние карточки
 
 def _ratio(mask: np.ndarray) -> float:

@@ -21,7 +21,8 @@ from cs2bot import config as config_mod
 from cs2bot import gsi as gsi_mod
 from cs2bot import telegram, winapi
 from cs2bot.config import ROOT, Config
-from cs2bot.vision import Card, Frame, TemplateFinder, card_state, find_accept_button, load_templates
+from cs2bot.vision import (STAGES, VOTES_PER_STAGE, Card, Frame, TemplateFinder, card_state,
+                           find_accept_button, find_stage, load_templates)
 
 TICK = 0.4  # как часто смотреть на экран, сек
 CLICK_COOLDOWN = 2.5  # пауза между попытками проголосовать, сек
@@ -59,6 +60,7 @@ class Bot:
         self.last_vote_check = 0.0
         self.vote_screen_seen_at = 0.0
         self.situation: tuple | None = None
+        self.stage_key: tuple | None = None
         self.attempts = 0
         self.reported_vote: str | None = None
         self.gsi_was_out_of_match = False
@@ -149,20 +151,33 @@ class Bot:
 
     def handle_maps(self, frame: Frame, rect, cards: list[Card], now: float) -> None:
         cards = [card_state(frame, c) for c in cards]
+        stage = find_stage(frame)
+        # Сколько голосов нужно на этом этапе: 1, 2 (этап «Pick 2 Maps») или 0 («Selecting Map»).
+        # Если этап не распознан — голосуем за одну карту, как раньше.
+        need = VOTES_PER_STAGE[stage] if stage is not None else 1
+        picked_names = frozenset(c.name for c in cards if c.picked)
         mine = [c for c in cards if c.my_vote]
-        if mine:
-            if self.reported_vote != mine[0].name:
-                self.reported_vote = mine[0].name
-                log(f"Голос засчитан: {pretty_map(mine[0].name)}")
+
+        stage_key = ("maps", stage, picked_names)
+        if stage_key != self.stage_key:
+            self.stage_key = stage_key
+            picked = ", ".join(pretty_map(n) for n in sorted(picked_names)) or "нет"
+            stage_name = STAGES[stage] if stage is not None else "этап не распознан"
+            log(f"Экран выбора карт: {stage_name} (нужно голосов: {need}). Уже выбраны: {picked}")
+
+        voted = ", ".join(pretty_map(c.name) for c in mine)
+        if mine and self.reported_vote != voted:
+            self.reported_vote = voted
+            log(f"Голос засчитан: {voted} ({len(mine)}/{need})")
+        if len(mine) >= need:
             return
-        free = sorted((c for c in cards if not c.picked), key=self.map_rank)
+        free = sorted((c for c in cards if not c.picked and not c.my_vote), key=self.map_rank)
         if not free:
             return
-        situation = ("maps", frozenset(c.name for c in cards if c.picked))
+        # Новая ситуация (этап, выбранные карты, число наших голосов) — счётчик попыток с нуля.
+        situation = (stage_key, len(mine))
         if situation != self.situation:
-            self.situation, self.attempts, self.reported_vote = situation, 0, None
-            picked = ", ".join(pretty_map(c.name) for c in cards if c.picked) or "нет"
-            log(f"Экран выбора карт. Уже выбраны: {picked}")
+            self.situation, self.attempts = situation, 0
         if self.attempts >= MAX_ATTEMPTS or now - self.last_vote_click < CLICK_COOLDOWN:
             return
         target = free[0]

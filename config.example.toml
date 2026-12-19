@@ -5,7 +5,7 @@
 # Бот голосует за самую приоритетную карту, которую ещё никто не выбрал.
 # Имена = названия файлов в папке templates/maps (без .png).
 # Карты, которых нет в списке, бот выбирает только если не осталось карт из списка.
-map_priority = ["de_mirage", "de_inferno", "de_dust2", "de_ancient", "de_nuke", "de_anubis", "de_cache"]
+map_priority = ["de_mirage", "de_nuke", "de_ancient", "de_dust2", "de_cache", "de_inferno", "de_anubis" ]
 
 # Сторона, за которую голосовать на экране «Pick Starting Side»: "CT", "T" или "none" (не голосовать).
 side = "CT"
