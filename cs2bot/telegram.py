@@ -1,4 +1,4 @@
-"""Отправка сообщений в Telegram через Bot API (только стандартная библиотека)."""
+"""Sending Telegram messages via the Bot API (standard library only)."""
 from __future__ import annotations
 
 import json
@@ -19,12 +19,12 @@ def send(token: str, chat_id: str, text: str) -> bool:
     try:
         return bool(_call(token, "sendMessage", {"chat_id": chat_id, "text": text}).get("ok"))
     except Exception as e:
-        print(f"[telegram] не удалось отправить сообщение: {e}")
+        print(f"[telegram] failed to send message: {e}")
         return False
 
 
 def find_chat_ids(token: str) -> list[tuple[str, str]]:
-    """Список (chat_id, имя) из последних сообщений боту. Сначала напиши боту /start."""
+    """(chat_id, name) pairs from recent messages to the bot. Send /start to the bot first."""
     res = _call(token, "getUpdates")
     out = {}
     for upd in res.get("result", []):

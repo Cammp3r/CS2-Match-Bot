@@ -1,7 +1,7 @@
-"""Game State Integration — официальный способ, которым CS2 сам сообщает программам своё состояние.
+"""Game State Integration: the official way CS2 reports its state to other programs.
 
-CS2 отправляет JSON на локальный HTTP-сервер. По нему бот узнаёт, что матч начался,
-на какой карте и за какую сторону. Valve это разрешает (так работают оверлеи и стрим-тулзы).
+CS2 posts JSON to a local HTTP server. From it the bot learns that the match has started,
+on which map and on which side. Valve supports this (overlays and streaming tools use it).
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ class GSIServer:
             return self.last
 
     def in_match(self) -> tuple[bool, str | None, str | None]:
-        """(в матче?, имя карты, сторона игрока)."""
+        """(in a match?, map name, player side)."""
         s = self.state()
         if not s:
             return False, None, None
@@ -66,7 +66,7 @@ class GSIServer:
         return bool(name), name, team
 
 
-# ---------------------------------------------------------------- поиск папки CS2 и установка cfg
+# ---------------------------------------------------------------- locating CS2 and installing the cfg
 
 def _steam_libraries() -> list[Path]:
     roots: list[Path] = []
@@ -133,7 +133,7 @@ def read_token(cfg_file: Path) -> str | None:
 
 
 def install_cfg(cfg_dir: Path, port: int) -> tuple[str, bool]:
-    """Кладёт cfg в папку CS2. Возвращает (token, был ли файл изменён)."""
+    """Writes the cfg into the CS2 folder. Returns (token, whether the file changed)."""
     f = cfg_dir / CFG_NAME
     token = read_token(f) or secrets.token_hex(8)
     text = cfg_text(port, token)

@@ -1,8 +1,9 @@
-"""Распознавание экранов CS2: кнопка «Принять», голосование за карты, выбор стороны.
+"""Screen recognition for CS2: the Accept button, map voting and side selection.
 
-Всё работает по картинке, без чтения памяти игры. Разрешение и язык клиента не важны:
-- кнопка «Принять» ищется по цвету и форме (мятно-зелёный прямоугольник);
-- карты и стороны ищутся по шаблонам-картинкам с перебором масштаба.
+Everything works from screenshots, the game memory is never touched. Resolution and
+client language don't matter:
+- the Accept button is found by color and shape (a mint-green rectangle);
+- maps and sides are found by image templates with a multi-scale search.
 """
 from __future__ import annotations
 
@@ -12,18 +13,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# Шаблоны вырезаны со скриншота 1920x1440, карточка карты = 187x187 px.
+# Templates were cut from a 1920x1440 screenshot; a map card is 187x187 px there.
 TEMPLATE_REF_HEIGHT = 1440
-# Все вычисления делаем на кадре, приведённом к этой высоте (быстрее и одинаково для всех разрешений).
+# All analysis runs on a frame resized to this height (faster and the same for every resolution).
 WORK_HEIGHT = 720
 
-# Мятно-зелёный цвет интерфейса CS2 (кнопка ACCEPT, галочки, «лайк» голоса). HSV в шкале OpenCV.
+# Mint green of the CS2 UI (ACCEPT button, check marks, vote thumbs-up). HSV in OpenCV scale.
 MINT_LO = np.array([66, 140, 170], np.uint8)
 MINT_HI = np.array([94, 255, 255], np.uint8)
-# Более мягкий диапазон для зелёной рамки выбранной карты.
+# A looser range for the green border of a picked map.
 GREEN_SOFT_LO = np.array([55, 70, 90], np.uint8)
 GREEN_SOFT_HI = np.array([97, 255, 255], np.uint8)
-# Высота кнопки ACCEPT на скриншоте-эталоне (1920x1440) — по ней узнаём масштаб интерфейса.
+# Height of the ACCEPT button on the reference screenshot (1920x1440), used to estimate UI scale.
 ACCEPT_REF_HEIGHT = 112
 
 
@@ -31,12 +32,12 @@ ACCEPT_REF_HEIGHT = 112
 class Card:
     name: str
     score: float
-    x: int  # левый верхний угол в координатах исходного кадра
+    x: int  # top-left corner in full-frame coordinates
     y: int
     w: int
     h: int
-    picked: bool = False  # карта уже выбрана (зелёная рамка / галочка)
-    my_vote: bool = False  # на карте стоит наш «лайк»
+    picked: bool = False  # map already picked (green border / check mark)
+    my_vote: bool = False  # our thumbs-up vote is on this card
 
     @property
     def center(self) -> tuple[int, int]:
@@ -50,7 +51,7 @@ class Card:
 @dataclass
 class Template:
     name: str
-    gray: np.ndarray  # шаблон в оттенках серого, размер исходника (187x187)
+    gray: np.ndarray  # grayscale template at reference size (187x187)
     mask: np.ndarray
     _cache: dict = field(default_factory=dict)
 
@@ -66,8 +67,8 @@ class Template:
 
 
 def _card_mask(h: int, w: int) -> np.ndarray:
-    """Маска «полезной» части карточки: убираем рамку, название сверху, центр (галочка/лайк)
-    и низ (надписи Pick / THEIR PICK)."""
+    """Mask of the useful part of a card: drops the border, the name label on top, the center
+    (check mark / thumbs-up) and the bottom ("Pick" / "THEIR PICK" labels)."""
     m = np.zeros((h, w), np.uint8)
     b = max(2, round(w * 0.03))
     top, bottom = round(h * 0.21), round(h * 0.77)
@@ -97,12 +98,12 @@ def mint_mask(bgr: np.ndarray, soft: bool = False) -> np.ndarray:
 
 
 class Frame:
-    """Кадр экрана + его уменьшенная копия для быстрого анализа."""
+    """A screen frame plus a downscaled copy for fast analysis."""
 
     def __init__(self, bgr: np.ndarray):
         self.bgr = bgr
         self.h, self.w = bgr.shape[:2]
-        self.k = WORK_HEIGHT / self.h  # коэффициент «исходник -> рабочий»
+        self.k = WORK_HEIGHT / self.h  # full -> work scale factor
         self.small = cv2.resize(bgr, (max(1, round(self.w * self.k)), WORK_HEIGHT), interpolation=cv2.INTER_AREA)
         self.small_gray = cv2.cvtColor(self.small, cv2.COLOR_BGR2GRAY)
 
@@ -110,17 +111,17 @@ class Frame:
         return round(x / self.k), round(y / self.k)
 
 
-# ---------------------------------------------------------------- кнопка «Принять»
+# ---------------------------------------------------------------- Accept button
 
 @dataclass
 class Button:
-    x: int  # центр в координатах кадра
+    x: int  # center in frame coordinates
     y: int
-    ui_scale: float  # масштаб интерфейса относительно эталона (1.0 = как на 1920x1440)
+    ui_scale: float  # UI scale relative to the reference (1.0 = like 1920x1440)
 
 
 def find_accept_button(frame: Frame) -> Button | None:
-    """Ищет мятно-зелёную кнопку ACCEPT/ПРИНЯТЬ/ПРИЙНЯТИ."""
+    """Finds the mint-green ACCEPT button (any language)."""
     mask = mint_mask(frame.small)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -136,7 +137,7 @@ def find_accept_button(frame: Frame) -> Button | None:
         fill = cv2.contourArea(c) / max(1, area)
         if fill < 0.8:
             continue
-        # кнопка всегда в центральной части экрана
+        # the button is always in the central part of the screen
         cx, cy = x + w / 2, y + h / 2
         if not (0.25 * W < cx < 0.75 * W and 0.2 * H < cy < 0.75 * H):
             continue
@@ -149,7 +150,7 @@ def find_accept_button(frame: Frame) -> Button | None:
     return Button(x, y, ui_scale)
 
 
-# ---------------------------------------------------------------- шаблоны (карты, стороны)
+# ---------------------------------------------------------------- templates (maps, sides)
 
 DEFAULT_SCALES = [1.0, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15, 0.8, 1.2, 0.75, 1.25, 0.7, 1.3, 0.65, 1.4, 0.6, 1.5]
 
@@ -165,20 +166,20 @@ def _match(frame: Frame, t: Template, s: float) -> tuple[float, int, int, int]:
 
 
 class TemplateFinder:
-    """Ищет набор шаблонов и запоминает найденный масштаб интерфейса."""
+    """Finds a set of templates and remembers the UI scale once found."""
 
     def __init__(self, templates: list[Template], threshold: float, min_found: int):
         self.templates = templates
         self.threshold = threshold
         self.min_found = min_found
-        self.scale: float | None = None  # точно найденный масштаб
-        self.hint: float | None = None  # предполагаемый масштаб (например, по кнопке ACCEPT)
+        self.scale: float | None = None  # confirmed scale
+        self.hint: float | None = None  # estimated scale (e.g. from the ACCEPT button)
 
     def _scales(self) -> list[float]:
         if self.scale is not None:
             return [self.scale, self.scale * 0.97, self.scale * 1.03]
         if self.hint:
-            # проверяем только масштабы рядом с подсказкой (±13%) — так в разы быстрее
+            # only try scales near the hint (±13%), several times faster
             near = [s for s in DEFAULT_SCALES + [self.hint] if abs(s / self.hint - 1) <= 0.13]
             return sorted(near, key=lambda s: abs(s - self.hint))
         return DEFAULT_SCALES
@@ -194,7 +195,7 @@ class TemplateFinder:
                     fx, fy = frame.to_full(x, y)
                     fs = round(size / frame.k)
                     cards.append(Card(t.name, score, fx, fy, fs, fs))
-                # если даже с оставшимися шаблонами min_found уже не набрать — масштаб не тот
+                # if min_found can no longer be reached with the remaining templates, wrong scale
                 if len(cards) + (len(self.templates) - i - 1) < self.min_found:
                     break
             cards = _drop_overlaps(cards)
@@ -204,7 +205,7 @@ class TemplateFinder:
             ):
                 best_cards, best_s = cards, s
             if len(cards) >= max(self.min_found, len(self.templates) - 1):
-                break  # нашли почти всё — дальше не ищем
+                break  # found almost everything, stop searching
         if len(best_cards) >= self.min_found:
             self.scale = best_s
             return best_cards
@@ -212,7 +213,7 @@ class TemplateFinder:
 
 
 def _drop_overlaps(cards: list[Card]) -> list[Card]:
-    """Если два шаблона нашлись в одном месте — оставляем лучший."""
+    """If two templates matched at the same spot, keep the better one."""
     cards = sorted(cards, key=lambda c: -c.score)
     kept: list[Card] = []
     for c in cards:
@@ -221,31 +222,31 @@ def _drop_overlaps(cards: list[Card]) -> list[Card]:
     return kept
 
 
-# ---------------------------------------------------------------- этап голосования
+# ---------------------------------------------------------------- voting stage
 
-# Этапы в полосе сверху экрана (слева направо) и сколько голосов в каждом отдаёт команда.
+# Stages in the bar at the top of the screen (left to right) and how many votes a team casts in each.
 STAGES = ["Pick 1 Map", "Pick 2 Maps", "Pick 1 Map", "Selecting Map", "Pick Starting Team"]
 VOTES_PER_STAGE = [1, 2, 1, 0, 0]
 
 
 def find_stage(frame: Frame) -> int | None:
-    """Номер текущего этапа (0..4) по зелёной полосе прогресса вверху экрана.
+    """Index of the current stage (0..4) from the green progress bar at the top of the screen.
 
-    Полоса этапов занимает всю ширину и делится на 5 равных частей; под активным этапом
-    рисуется мятная полоса, которая растёт слева направо. Берём её левый край.
+    The stage bar spans the full width and is split into 5 equal parts; under the active stage
+    a mint bar grows from left to right. We take its left edge.
     """
     H, W = frame.small.shape[:2]
     band = mint_mask(frame.small[: int(H * 0.12)]) > 0
     rows = np.where(band.sum(axis=1) >= 2)[0]
     cols = np.where(band.sum(axis=0) >= 2)[0]
     if len(cols) == 0 or len(rows) == 0 or rows.max() - rows.min() > H * 0.04:
-        return None  # полосы нет или это не тонкая полоса
+        return None  # no bar, or not a thin bar
     seg = W / len(STAGES)
     idx = int((cols.min() + seg * 0.1) / seg)
     return min(idx, len(STAGES) - 1)
 
 
-# ---------------------------------------------------------------- состояние карточки
+# ---------------------------------------------------------------- card state
 
 def _ratio(mask: np.ndarray) -> float:
     return float(np.count_nonzero(mask)) / max(1, mask.size)
@@ -260,16 +261,16 @@ def card_state(frame: Frame, c: Card) -> Card:
         return c
     crop = img[y0:y1, x0:x1]
     h, w = crop.shape[:2]
-    # Рамка: полоса ~4% по левому и правому краю (верх/низ пропускаем — там надписи).
-    # Строка считается «зелёной», если в ней есть хоть один зелёный пиксель — так рамка
-    # находится даже после размытия при маленьком разрешении.
+    # Border: a ~4% strip on the left and right edges (top/bottom skipped, labels live there).
+    # A row counts as green if it has at least one green pixel, so the border is still
+    # found after blurring at low resolutions.
     b = max(3, round(w * 0.04))
     soft = mint_mask(crop, soft=True) > 0
     rows = slice(h // 5, h * 4 // 5)
     left = soft[rows, :b].any(axis=1).mean()
     right = soft[rows, w - b:].any(axis=1).mean()
     c.picked = min(left, right) > 0.6
-    # центр: «лайк» (наш голос) — ярко-зелёный значок в пунктирном квадрате
+    # center: thumbs-up (our vote), a bright green icon inside the dashed square
     strong = mint_mask(crop)
     center = strong[round(h * 0.36): round(h * 0.64), round(w * 0.36): round(w * 0.64)]
     c.my_vote = (not c.picked) and _ratio(center) > 0.12

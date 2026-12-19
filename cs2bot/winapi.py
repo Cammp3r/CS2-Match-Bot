@@ -1,4 +1,4 @@
-"""Окно CS2, захват экрана и клики мышью через WinAPI (без сторонних библиотек ввода)."""
+"""CS2 window, screen capture and mouse clicks via WinAPI (no third-party input libraries)."""
 from __future__ import annotations
 
 import ctypes
@@ -14,7 +14,7 @@ CS2_TITLE = "Counter-Strike 2"
 
 
 def set_dpi_aware() -> None:
-    """Без этого при масштабе Windows 125%/150% координаты кликов будут неверными."""
+    """Without this, click coordinates are wrong with Windows scaling at 125%/150%."""
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
@@ -38,7 +38,7 @@ def is_minimized(hwnd: int) -> bool:
 
 
 def client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
-    """Клиентская область окна в экранных координатах: (left, top, width, height)."""
+    """Window client area in screen coordinates: (left, top, width, height)."""
     r = wintypes.RECT()
     if not user32.GetClientRect(hwnd, ctypes.byref(r)):
         return None
@@ -60,7 +60,7 @@ class Screen:
         return np.asarray(shot)[:, :, :3].copy()  # BGRA -> BGR
 
 
-# ---------------------------------------------------------------- мышь
+# ---------------------------------------------------------------- mouse
 
 INPUT_MOUSE = 0
 MOUSEEVENTF_MOVE = 0x0001
@@ -99,7 +99,7 @@ def move_to(x: int, y: int) -> None:
 
 
 def click(x: int, y: int) -> None:
-    """Клик левой кнопкой в экранных координатах. Сначала наводим курсор — меню CS2 реагирует на hover."""
+    """Left click at screen coordinates. Hover first, the CS2 menu reacts to hover."""
     move_to(x, y)
     time.sleep(0.08)
     move_to(x + 1, y)
@@ -109,7 +109,7 @@ def click(x: int, y: int) -> None:
     _send(MOUSEEVENTF_LEFTUP)
 
 
-# ---------------------------------------------------------------- клавиша остановки
+# ---------------------------------------------------------------- stop key
 
 def key_pressed(vk: int) -> bool:
     return bool(user32.GetAsyncKeyState(vk) & 0x8000)
@@ -122,4 +122,4 @@ def vk_from_name(name: str) -> int:
     named = {"PAUSE": 0x13, "SCROLLLOCK": 0x91, "INSERT": 0x2D, "HOME": 0x24, "END": 0x23}
     if name in named:
         return named[name]
-    raise ValueError(f"Неизвестная клавиша остановки: {name!r} (используй F1..F12, Pause, End, ...)")
+    raise ValueError(f"Unknown stop key: {name!r} (use F1..F12, Pause, End, ...)")

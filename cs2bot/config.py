@@ -27,7 +27,7 @@ class Config:
 
 
 def load(path: Path | None = None) -> tuple[Config, bool]:
-    """Загружает config.toml. Возвращает (конфиг, был ли он только что создан из примера)."""
+    """Loads config.toml. Returns (config, whether it was just created from the example)."""
     path = path or ROOT / "config.toml"
     created = False
     if not path.exists():
@@ -38,7 +38,7 @@ def load(path: Path | None = None) -> tuple[Config, bool]:
     tg, gsi, bot = d.get("telegram", {}), d.get("gsi", {}), d.get("bot", {})
     side = str(d.get("side", "CT")).strip().upper()
     if side not in ("CT", "T", "NONE"):
-        raise ValueError(f'side должен быть "CT", "T" или "none", а не {side!r}')
+        raise ValueError(f'side must be "CT", "T" or "none", not {side!r}')
     cfg = Config(
         map_priority=[str(m).strip().lower() for m in d.get("map_priority", [])],
         side=side,
