@@ -1,0 +1,28 @@
+# Личные настройки — там токен Telegram! (в репозиторий идёт только config.example.toml)
+config.toml
+.env
+
+# Скриншоты: отладочные снимки бота и твои личные (на них видны ники)
+debug/
+samples/
+*.jxr
+*_analyzed.png
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+*.spec
+
+# Редакторы и системные файлы
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
+.DS_Store

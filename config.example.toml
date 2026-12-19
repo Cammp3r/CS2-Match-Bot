@@ -1,0 +1,39 @@
+# Настройки CS2 Match Bot.
+# Скопируй этот файл в config.toml (бот делает это сам при первом запуске) и поменяй под себя.
+
+# Карты в порядке приоритета: первая — самая желанная.
+# Бот голосует за самую приоритетную карту, которую ещё никто не выбрал.
+# Имена = названия файлов в папке templates/maps (без .png).
+# Карты, которых нет в списке, бот выбирает только если не осталось карт из списка.
+map_priority = ["de_mirage", "de_inferno", "de_dust2", "de_ancient", "de_nuke", "de_anubis", "de_cache"]
+
+# Сторона, за которую голосовать на экране «Pick Starting Side»: "CT", "T" или "none" (не голосовать).
+side = "CT"
+
+[telegram]
+enabled = false
+# Токен бота от @BotFather (см. README). Никому его не показывай!
+token = ""
+# Твой chat_id. Узнать его: напиши своему боту /start и запусти  python main.py --telegram-chatid
+chat_id = ""
+# Отправить сообщение, когда бот нажал «Принять» (матч найден).
+notify_on_accept = false
+
+[gsi]
+# Game State Integration: по нему бот понимает, что игра началась.
+enabled = true
+port = 3010
+# Папка cfg игры. Пусто = найти автоматически через Steam.
+# Пример: 'D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\csgo\cfg'
+cs2_cfg_dir = ""
+
+[bot]
+# Закрыть бота, когда игра началась.
+exit_on_game_start = true
+# Клавиша аварийной остановки бота.
+stop_key = "F8"
+# Сохранять скриншоты моментов, когда бот кликал (папка debug/). Полезно, если что-то не работает.
+save_debug_screenshots = true
+# Порог совпадения шаблонов (0..1). Если бот не видит карты — уменьши до 0.85.
+map_threshold = 0.9
+side_threshold = 0.9
